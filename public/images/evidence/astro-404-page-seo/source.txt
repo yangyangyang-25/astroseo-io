@@ -1,0 +1,1 @@
+ls -l src/pages/404.astro && head -4 src/pages/404.astro

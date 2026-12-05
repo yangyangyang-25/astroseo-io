@@ -1,0 +1,1 @@
+grep -n "lang=" src/layouts/BaseLayout.astro | head -3

@@ -1,0 +1,2 @@
+1:User-agent: *
+4:Sitemap: https://astroseo-io.pages.dev/sitemap-index.xml

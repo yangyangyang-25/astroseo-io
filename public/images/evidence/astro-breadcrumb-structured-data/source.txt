@@ -1,0 +1,1 @@
+grep -n "breadcrumb\|Breadcrumb" src/components/Breadcrumbs.astro | head -4

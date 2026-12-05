@@ -1,0 +1,4 @@
+-rw-r--r-- 1 yangjun staff 328 2026-06-07 18:27 src/pages/404.astro
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+---
