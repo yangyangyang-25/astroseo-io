@@ -2,59 +2,135 @@
 title: "Audit Internal Links in an Astro Content Site"
 description: "Build deliberate topic paths, detect orphan pages, and generate related posts without turning every article into a link directory."
 pubDate: 2026-06-07
-modDate: 2026-06-11
+modDate: 2026-12-04
 author: "Jun Yang"
 category: "Astro Guides"
-tags: ["Astro", "Internal Links", "Content Architecture"]
+articleType: "tutorial"
+tags: ["Internal Links", "Technical SEO"]
 draft: false
 seoTitle: "Audit Internal Links in an Astro Content Site"
 seoDescription: "Build deliberate topic paths, detect orphan pages, and generate related posts without turning every article into a link directory."
 ---
 
-Internal links should explain the next useful decision. Repeating a keyword list at the bottom of every post does not establish that relationship for readers.
+Internal linking fails in two opposite ways. A site with no links leaves articles unreachable except through the archive, so crawlers visit them rarely and readers never do. A site with generated "related posts" blocks everywhere adds dozens of links per page, most of them irrelevant, which is noise rather than navigation.
 
-## The implementation boundary
+The useful position is in between: a small number of deliberate links inside the argument, plus a bounded related-post list that reflects real topical overlap.
 
-Place links where a prerequisite, alternative, verification step, or next action is discussed. For automated related posts, score shared category and tags, exclude the current entry, and cap the result.
+## Prerequisites
 
-For Audit Internal Links in an Astro Content Site, the useful boundary is the smallest complete result that the repository can demonstrate. Supporting details stay in this guide when separating them would create a weaker URL, and claims stop where the saved output stops.
+- A post collection with categories and tags
+- A build you can inspect
+- Node 20 or newer
 
-## Reproducible example
+## Count what you have before changing anything
 
-Run the following command from the repository root with the supported Node runtime:
+Link audits start with measurement. Two numbers matter: how many internal links each article receives, and whether any article receives none.
 
 ```bash
-grep -Roh '/blog/[^)]*' src/content/posts | sort -u
+# Inbound link count per article, from the built HTML
+for f in dist/blog/*/index.html; do
+  slug=$(basename $(dirname $f))
+  n=$(grep -o 'href="/blog/[^"]*"' $f | grep -v "$slug" | wc -l)
+  echo "$n $slug"
+done | sort -n | head -10
 ```
 
-The evidence directory for astro-internal-linking-guide stores this exact command and its result beside the image. An editor can therefore rerun grep after a dependency, route, or hosting change and compare like with like.
+The bottom of that list is your orphan risk. An article with zero inbound links from other articles is reachable only through archives, and archives are weak signals compared with contextual links inside prose.
 
-<figure class="evidence-figure"><img src="/images/evidence/astro-internal-linking-guide/evidence.png" alt="Recorded command and result for Audit Internal Links in an Astro Content Site"><figcaption>Repository evidence captured on 2026-06-11. The upper block records the command or inspected configuration; the lower block records the actual local result.</figcaption></figure>
+## Link inside the argument, not at the end
 
-## What happened in this site
+The most common internal-linking mistake is a "Further reading" list appended to every article. Readers who reach the end have usually decided whether the page answered their question; a list of five links at that point is a menu, not a recommendation.
 
-The consolidation map exposes old intents that now belong inside retained guides. Linking from the absorbing section to its prerequisite produces a clearer path than preserving several shallow pages.
+Useful links appear where the reader needs the adjacent concept. A tutorial that says "verify the redirect before promoting the deployment" should link to the redirect-verification page at that sentence, because that is the moment the reader needs it.
 
-The astro-internal-linking-guide case records what happened in AstroSEO.io rather than presenting one repository as a universal benchmark. Apply this astro guides check to your own URL model and compare the observed output before adopting the recommendation.
+A working pattern is two to four contextual links per article, placed at three specific points:
 
-## A reliable working sequence
+- Where a prerequisite is assumed and covered elsewhere.
+- Where a failure mode is mentioned but not diagnosed in this article.
+- Where the next step in a sequence begins.
 
-1. Define what a successful Audit Internal Links in an Astro Content Site result should contain.
-2. Run `grep -Roh '/blog/[^)]*' src/content/posts | sort -u` against the current production build.
-3. Save only the output relevant to astro-internal-linking-guide and redact private account data.
-4. Compare the observed astro guides artifact with the intended inventory.
-5. Make one focused correction, rebuild, and repeat this astro-internal-linking-guide check.
+Everything beyond that belongs in the related-post block, which has a different job.
 
-Using the same astro-internal-linking-guide measurement before and after a change separates diagnosis from guesswork and leaves a defensible rollback point.
+## Generate related posts from category first, tags second
+
+Tag overlap alone produces poor related lists on small sites, because a tag shared by two articles says little about whether they belong together. Weight the signals.
+
+```ts
+// src/lib/content.ts
+export function getRelatedPosts(current, all, limit = 3) {
+  return all
+    .filter((post) => post.slug !== current.slug)
+    .map((post) => {
+      const sameCategory = post.data.category === current.data.category ? 3 : 0;
+      const sharedTags = post.data.tags.filter((tag) => current.data.tags.includes(tag)).length;
+      return { post, score: sameCategory + sharedTags };
+    })
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => b.score - a.score || b.post.data.pubDate.valueOf() - a.post.data.pubDate.valueOf())
+    .slice(0, limit)
+    .map((entry) => entry.post);
+}
+```
+
+The `score > 0` filter matters. Without it, an article with no topical neighbours still gets three links, chosen by date, which is how unrelated pages end up in a "related" block.
+
+## Write anchor text that survives being read alone
+
+Link text is read in two contexts: inside the sentence, and as an isolated list in a crawl report. It should make sense in both.
+
+"Click here" fails the second context. "This guide" fails it too, unless the surrounding heading supplies the topic. The pattern that works is a noun phrase naming the destination's subject: "base-path 404s on GitHub Pages," "rolling back a static deployment," "validating collections."
+
+Avoid exact-match keyword anchors repeated across the site. Twenty links all reading "technical SEO audit" look like manipulation and read poorly. Variation is both safer and more useful to a reader scanning for the relevant link.
+
+## Detect broken and redirected links in the build
+
+An internal link that resolves to a 301 is not broken, but it is a small waste: the reader pays an extra round trip and the crawler sees a chain. An internal link that resolves to a 404 is a defect.
+
+```bash
+# List every internal href in the build output
+grep -rho 'href="/[^"#]*"' dist --include="*.html" | sort -u | sed 's/href="//;s/"//' > /tmp/links.txt
+wc -l /tmp/links.txt
+```
+
+Then check each path against the build tree:
+
+```bash
+while read -r p; do
+  target="dist${p%/}/index.html"
+  [ -f "$target" ] || [ -f "dist$p" ] || echo "MISSING $p"
+done < /tmp/links.txt
+```
+
+Anything printed is a link to a page that does not exist. On a static site this check is exact, with no server routing to hide behind.
+
+## Do not let the link graph become a directory
+
+Three constraints keep a link-heavy site readable.
+
+First, cap the related block at three items. A list of six is a category page rendered in the wrong place.
+
+Second, exclude the navigation and footer from your link counts when evaluating topical linking. A header link to `/blog/` appears on every page and inflates the numbers without adding a topical signal.
+
+Third, do not link the same target twice on one page. A repeated link to the same article, once in prose and once in the related block, is redundant for readers and adds nothing for crawlers.
+
+<figure class="evidence-figure"><img src="/images/evidence/astro-internal-linking-guide/evidence.png" alt="Astro build output listing generated routes used to audit internal link targets"><figcaption>Recorded build for this site. The generated route list is the authority for link validation: any internal href not present here will 404, regardless of whether the link text sounds plausible.</figcaption></figure>
 
 ## Verification
 
-Repeat the displayed command for Audit Internal Links in an Astro Content Site, confirm its exit status, and compare the current output with the saved result. Open the generated route afterward and inspect its canonical URL, contextual links, evidence image, and narrow-screen layout. For this topic, a green build is not sufficient when the inspected artifact is wrong.
+After a linking change, rerun the inbound count and confirm the bottom of the list changed. Then run the missing-target check and confirm it prints nothing. Finally, open one article and follow each contextual link to confirm the destination answers the question the sentence promised.
 
-Continue with [the next implementation guide](/blog/astro-static-site-architecture/) and [the related verification guide](/blog/markdown-link-audit-workflow/).
+A link that resolves but disappoints is worse than a missing link, because it teaches the reader that your links are unreliable.
+
+## Measure again after a month, not after a deploy
+
+Link changes have a delayed effect. A newly reachable article shows up in crawl data weeks later, and the inbound count you changed today will not move until the next full crawl. Judging a linking change by next-day traffic produces the wrong conclusion in both directions: an improvement looks like nothing happened, and a regression looks like noise.
+
+Record the inbound count before the change and compare it at thirty days. That interval is long enough for a crawl cycle and short enough that you still remember which links you edited.
 
 ## Limitations and recommendation
 
-A related-post algorithm is a fallback, not an editorial strategy. Review pillar links manually and run an orphan report after every large consolidation.
+Internal linking does not create topical authority on its own. It distributes whatever authority a page has and helps crawlers discover content; it cannot make a thin page rank. On a 22-article site the effect is small and mostly about discoverability.
 
-For astro-internal-linking-guide, automate the objective check shown above and keep the final usefulness decision with an editor. Static generation makes this astro guides output inspectable, but it cannot decide whether the explanation is distinct enough to deserve its URL.
+The recommendation is to keep contextual links editorial and the related block generated but bounded. Automating the contextual links — inserting them by keyword match — produces sentences that read like they were assembled, which is the failure this whole approach is meant to avoid.
+
+Continue with [generating archive routes from one collection](/blog/astro-dynamic-routes-content/) and [running a technical SEO audit](/blog/technical-seo-audit-static-site/).
