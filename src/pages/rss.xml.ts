@@ -7,7 +7,8 @@ export async function GET(context: { site: URL }) {
 
   return rss({
     title: "AstroSEO.io",
-    description: "Practical Astro SEO guides",
+    description:
+      "Practical Astro guides for SEO blogs, content workflows, and static deployment.",
     site: context.site,
     items: posts.map((post) => ({
       title: post.data.title,

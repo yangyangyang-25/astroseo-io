@@ -8,6 +8,7 @@
     "start": "astro dev",
     "test": "node --test scripts/*.test.mjs",
     "audit:content": "node scripts/content-audit.mjs",
+    "clean": "node scripts/clean-dist.mjs",
     "build": "astro build",
     "preview": "astro preview",
     "check": "astro check"
