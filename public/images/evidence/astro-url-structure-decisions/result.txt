@@ -1,0 +1,8 @@
+dist
+dist/about
+dist/blog
+dist/blog/astro-404-page-seo
+dist/blog/astro-blog-post-template
+dist/blog/astro-blog-seo-tutorial
+dist/blog/astro-breadcrumb-structured-data
+dist/blog/astro-content-collections-tutorial

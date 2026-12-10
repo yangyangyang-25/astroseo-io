@@ -1,0 +1,1 @@
+grep -rl "FAQPage" src/ | head -3 || echo "no FAQPage markup"

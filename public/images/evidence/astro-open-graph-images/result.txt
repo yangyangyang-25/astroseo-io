@@ -1,0 +1,3 @@
+src/content/posts/astro-open-graph-images.md:16:grep -rn "og:image" src/ | head -3
+src/content/posts/astro-open-graph-images.md:27:The `og:image` value must be an absolute URL including the scheme and host. A relative path is ignored by most scrapers, which do not resolve it against the page.
+src/content/posts/astro-open-graph-images.md:32:<meta property="og:image" content={new URL(image, Astro.site).href} />

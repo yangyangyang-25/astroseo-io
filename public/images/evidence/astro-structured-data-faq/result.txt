@@ -1,0 +1,2 @@
+src/content/posts/schema-markup-static-blog.md
+src/content/posts/astro-structured-data-faq.md

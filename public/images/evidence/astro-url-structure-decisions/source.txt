@@ -1,0 +1,1 @@
+find dist -maxdepth 2 -type d | sort | head -8

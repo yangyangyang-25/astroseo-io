@@ -1,0 +1,11 @@
+404.astro
+about.astro
+blog
+category
+contact.astro
+disclaimer.astro
+index.astro
+privacy.astro
+rss.xml.ts
+tag
+terms.astro
